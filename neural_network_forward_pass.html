@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Interactive Neural Network — Hover to See Weights</title>
+  <style>
+    :root{
+      --bg:#0f172a;           /* slate-900 */
+      --panel:#111827;        /* gray-900 */
+      --text:#e5e7eb;         /* gray-200 */
+      --muted:#9ca3af;        /* gray-400 */
+      --accent:#22d3ee;       /* cyan-400 */
+      --pos:#f59e0b;          /* amber-500 */
+      --neg:#8b5cf6;          /* violet-500 */
+      --node:#fcd34d;         /* amber-300 */
+      --nodeText:#111827;
+      --output:#34d399;       /* emerald-400 */
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial;
+      color:var(--text); background:linear-gradient(180deg, #0b1025, #0c132d 80%);
+      display:flex; flex-direction:column; align-items:center; gap:14px; padding:18px;
+    }
+    header{width:100%; max-width:1100px; display:grid; gap:10px; grid-template-columns: 1fr auto auto; align-items:end}
+    h1{margin:0; font-size:20px; font-weight:600; letter-spacing:.2px}
+    .controls{display:flex; gap:10px; align-items:center; flex-wrap:wrap}
+    .card{width:100%; max-width:1100px; background:rgba(17,24,39,.6); border:1px solid rgba(148,163,184,.15); border-radius:16px; padding:16px}
+    .row{display:flex; gap:16px; flex-wrap:wrap}
+    .field{display:grid; gap:6px}
+    select, button, input[type=number]{
+      appearance:none; background:#0b1220; color:var(--text); border:1px solid rgba(148,163,184,.3);
+      border-radius:10px; padding:8px 10px; font-size:14px;
+    }
+    button{cursor:pointer}
+    button:hover{border-color:var(--accent)}
+    .ranges{display:flex; gap:14px; flex-wrap:wrap}
+    .range{background:#0b1220; border:1px solid rgba(148,163,184,.3); padding:10px 12px; border-radius:12px}
+    .range label{display:block; font-size:12px; color:var(--muted)}
+    input[type=range]{width:200px}
+
+    /* Canvas container */
+    #stage{width:100%; max-width:1000px; height:1060px; position:relative}
+    /* Adjust diagram scale for better fit */
+  svg{
+    width:100%;
+    height:100%;
+    display:block;
+    transform:scale(0.9);
+    transform-origin:top center;
+    overflow:visible;
+  }
+
+
+    /* Edges */
+    .edge{stroke-linecap:round; opacity:.9; transition:opacity .12s, filter .12s}
+    .edge.positive{stroke:var(--pos)}
+    .edge.negative{stroke:var(--neg)}
+    .edge.dim{opacity:.25; filter:saturate(.4)}
+    .edge.highlight{opacity:1; filter:saturate(1.4) drop-shadow(0 0 6px rgba(255,255,255,.15))}
+
+    /* Nodes */
+    .node{fill:var(--node); stroke:rgba(0,0,0,.12); stroke-width:1}
+    .node.input{fill:#93c5fd} /* blue-300 */
+    .node.output{fill:var(--output)}
+    .nodeLabel{font-size:12px; text-anchor:middle; dominant-baseline:central; fill:var(--nodeText); font-weight:600}
+    .sideLabel{font-size:12px; fill:var(--muted)}
+
+    /* Tooltip */
+    #tooltip{
+      position:absolute; inset:auto auto 0 0; transform:translate(-9999px,-9999px);
+      background:#0b1220; color:var(--text); border:1px solid rgba(148,163,184,.35);
+      padding:8px 10px; border-radius:10px; pointer-events:none; white-space:nowrap; font-size:12px;
+      box-shadow:0 8px 24px rgba(0,0,0,.35);
+    }
+    #tooltip .mono{font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace}
+    .legend{font-size:12px; color:var(--muted)}
+    header h1{display:none}
+
+    /* Animation helpers */
+    .active-edge{filter:drop-shadow(0 0 8px rgba(255,255,255,.25)); opacity:1}
+    .active-node circle{stroke:var(--accent); stroke-width:3}
+    .pending-node circle{opacity:.6}
+    .flash{animation: flash .5s ease}
+    @keyframes flash{from{filter:brightness(1.6)} to{filter:brightness(1)}}
+
+    /* Edge labels shown on node hover */
+    .edgeLabel{font-size:11px; font-weight:600; fill:var(--text); pointer-events:none; text-anchor:middle;
+      paint-order: stroke fill; stroke:#0b1220; stroke-width:3px; opacity:0; transition:opacity .12s}
+    .edgeLabel.show{opacity:1}
+
+    /* Calculation panel */
+    #calcWrap{width:100%; max-width:1100px}
+    #calcTitle{font-size:13px; color:var(--muted); margin-bottom:8px}
+    #calc{
+      height:200px; overflow:auto; background:#0b1220; border:1px solid rgba(148,163,184,.3);
+      border-radius:12px; padding:12px; font-size:13px; line-height:1.35;
+    }
+    #calc code{font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace}
+    #calc .dim{color:#9ca3af}
+    #calc .hr{height:1px; background:rgba(148,163,184,.2); margin:8px 0}
+    #calc .stamp{font-size:12px; color:var(--muted)}
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Interactive Neural Network • Hover connections to see weights</h1>
+    <div class="legend">Positive ⟶ <span style="color:var(--pos)">amber</span> · Negative ⟶ <span style="color:var(--neg)">violet</span></div>
+    <div class="controls">
+      <label>Activation
+        <select id="activation">
+          <option value="relu" selected>ReLU</option>
+          <option value="sigmoid">Sigmoid</option>
+          <option value="tanh">Tanh</option>
+          <option value="linear">Linear</option>
+        </select>
+      </label>
+      <button id="randomize">Randomize Weights</button>
+      <button id="play">▶ Play Forward Pass</button>
+    </div>
+  </header>
+
+  <section class="card">
+    <div class="row ranges" id="inputRanges"></div>
+  </section>
+
+  <section class="card" id="stage">
+    <svg id="nn"></svg>
+    <div id="tooltip"></div>
+  </section>
+
+  <section id="calcWrap">
+    <div id="calcTitle">Calculation</div>
+    <div id="calc"><span class="dim">Press “Play Forward Pass” to step through the computation. Use “Pause” to examine.</span></div>
+  </section>
+
+<script>
+(function(){
+  // ======= Model definition (tweak freely) =======
+  const model = {
+    layers:[
+      {type:'input', size:3},
+      {type:'hidden', size:4},
+      {type:'hidden', size:3},
+      {type:'output', size:1}
+    ],
+    weights:[] // will be initialized
+  };
+
+  // Initialize weights with random values in [-1, 1]
+  function initWeights(){
+    model.weights = [];
+    for(let L=0; L<model.layers.length-1; L++){
+      const a = model.layers[L].size;
+      const b = model.layers[L+1].size;
+      const m = new Array(a).fill(0).map(()=>
+        new Array(b).fill(0).map(()=> +(Math.random()*2-1).toFixed(2))
+      );
+      model.weights.push(m);
+    }
+  }
+
+  // Activation functions
+  const actFns = {
+    relu: x=> Math.max(0,x),
+    sigmoid: x=> 1/(1+Math.exp(-x)),
+    tanh: x=> Math.tanh(x),
+    linear: x=> x
+  };
+
+  // Compute a forward pass
+  function forward(inputs, activation){
+    const A = [inputs.slice()]; // activations per layer
+    for(let L=0; L<model.weights.length; L++){
+      const W = model.weights[L]; // [prev][next]
+      const prev = A[L];
+      const next = new Array(model.layers[L+1].size).fill(0);
+      for(let i=0;i<prev.length;i++){
+        for(let j=0;j<next.length;j++){
+          next[j]+= prev[i]*W[i][j];
+        }
+      }
+      const fn = actFns[activation] || actFns.relu;
+      if(model.layers[L+1].type!=='output' && activation==='linear'){
+        A.push(next);
+      }else{
+        A.push(next.map(fn));
+      }
+    }
+    return A; // array of arrays per layer
+  }
+
+  // ======= Rendering with SVG =======
+  const svg = document.getElementById('nn');
+  const tooltip = document.getElementById('tooltip');
+  const actSelect = document.getElementById('activation');
+  const inputRanges = document.getElementById('inputRanges');
+  const calc = document.getElementById('calc');
+  const playBtn = document.getElementById('play');
+
+  const padding = {x:80, y:60};
+  const r = 22;           // node radius
+  const colW = 260;       // horizontal spacing
+  const rowH = 110;       // vertical spacing within a layer
+
+  function layerY(size, index){
+    // const totalH = (size-1)*rowH;
+    // return (svg.clientHeight-totalH)/2 + index*rowH;
+    const totalH = (size-1)*rowH;
+    return (svg.clientHeight-totalH)/2 + index*rowH + 20;
+  }
+
+  function draw(){
+    svg.innerHTML = '';
+
+    const positions = []; // [L][i] -> {x,y}
+    for(let L=0; L<model.layers.length; L++){
+      const x = padding.x + L*colW;
+      const size = model.layers[L].size;
+      const layerPos = [];
+      for(let i=0;i<size;i++){
+        layerPos.push({x, y: layerY(size, i)});
+      }
+      positions.push(layerPos);
+    }
+
+    // Compute activations first to label nodes
+    const inputs = currentInputs();
+    const A = forward(inputs, actSelect.value);
+
+    // Draw edges behind nodes
+    for(let L=0; L<model.weights.length; L++){
+      const W = model.weights[L];
+      for(let i=0;i<W.length;i++){
+        for(let j=0;j<W[i].length;j++){
+          const w = W[i][j];
+          const from = positions[L][i];
+          const to = positions[L+1][j];
+
+          const line = document.createElementNS('http://www.w3.org/2000/svg','line');
+          line.setAttribute('x1', from.x + r);
+          line.setAttribute('y1', from.y);
+          line.setAttribute('x2', to.x - r);
+          line.setAttribute('y2', to.y);
+          line.setAttribute('class', `edge ${w>=0? 'positive':'negative'}`);
+          line.setAttribute('stroke-width', String(1 + Math.min(5, Math.abs(w)*4)));
+          line.dataset.weight = w.toFixed(2);
+          line.dataset.layer = L;
+          line.dataset.from = i;
+          line.dataset.to = j;
+
+          line.addEventListener('mouseenter', edgeEnter);
+          line.addEventListener('mousemove', edgeMove);
+          line.addEventListener('mouseleave', edgeLeave);
+
+          svg.appendChild(line);
+        }
+      }
+    }
+
+    // Draw nodes and labels
+    for(let L=0; L<model.layers.length; L++){
+      for(let i=0;i<model.layers[L].size;i++){
+        const {x,y} = positions[L][i];
+        const g = document.createElementNS('http://www.w3.org/2000/svg','g');
+        g.dataset.layer = L; g.dataset.index = i; g.setAttribute('class','ngroup');
+
+        const circle = document.createElementNS('http://www.w3.org/2000/svg','circle');
+        circle.setAttribute('cx', x);
+        circle.setAttribute('cy', y);
+        circle.setAttribute('r', r);
+        const cls = model.layers[L].type==='input' ? 'node input' : (model.layers[L].type==='output'?'node output':'node');
+        circle.setAttribute('class', cls);
+        g.appendChild(circle);
+
+        const text = document.createElementNS('http://www.w3.org/2000/svg','text');
+        text.setAttribute('x', x);
+        text.setAttribute('y', y);
+        text.setAttribute('class', 'nodeLabel');
+        text.textContent = (A[L][i] ?? 0).toFixed(2);
+        g.appendChild(text);
+
+        // Node hover handlers are attached after full draw via attachNodeHover()
+        svg.appendChild(g);
+      }
+    }
+
+    // Side labels
+    const leftLabel = makeText(24, 22, 'INPUT', 'sideLabel');
+    svg.appendChild(leftLabel);
+    const rightLabel = makeText(padding.x + (model.layers.length-1)*colW + 34, 22, 'OUTPUT', 'sideLabel');
+    svg.appendChild(rightLabel);
+
+    // Enable node-hover behavior for edge labels
+    attachNodeHover();
+  }
+
+  function makeText(x,y,content,cls){
+    const t = document.createElementNS('http://www.w3.org/2000/svg','text');
+    t.setAttribute('x', x); t.setAttribute('y', y); t.setAttribute('class', cls); t.textContent = content; return t;
+  }
+
+  // Tooltip helpers (still used for quick peeks on edges)
+  function showTooltip(html, x, y){
+    tooltip.innerHTML = html;
+    const bb = tooltip.getBoundingClientRect();
+    const stageBB = document.getElementById('stage').getBoundingClientRect();
+    const tx = Math.min(stageBB.width - bb.width - 8, Math.max(8, x - stageBB.left + 12));
+    const ty = Math.min(stageBB.height - bb.height - 8, Math.max(8, y - stageBB.top + 12));
+    tooltip.style.transform = `translate(${tx}px, ${ty}px)`;
+  }
+  function hideTooltip(){ tooltip.style.transform = 'translate(-9999px,-9999px)'; }
+
+  function edgeEnter(e){
+    const line = e.target;
+    const all = svg.querySelectorAll('.edge');
+    all.forEach(el=> el.classList.add('dim'));
+    line.classList.remove('dim');
+    line.classList.add('highlight');
+  }
+  function edgeMove(e){
+    const line = e.target;
+    const w = parseFloat(line.dataset.weight).toFixed(2);
+    const L = +line.dataset.layer; const i = +line.dataset.from; const j = +line.dataset.to;
+    const html = `<div><strong>Weight</strong> <span class="mono">w[L${L}: ${i}→L${L+1}: ${j}] = ${w}</span></div>`;
+    showTooltip(html, e.clientX, e.clientY);
+  }
+  function edgeLeave(e){
+    hideTooltip();
+    svg.querySelectorAll('.edge').forEach(el=> el.classList.remove('dim','highlight'));
+  }
+
+  // Attach hover handlers to nodes each render (show labels for all incident edges)
+  function attachNodeHover(){
+    svg.querySelectorAll('g.ngroup').forEach(g=>{
+      g.addEventListener('mouseenter', nodeEnter);
+      g.addEventListener('mouseleave', nodeLeave);
+    });
+  }
+  function nodeEnter(ev){
+    const g = ev.currentTarget; const L = +g.dataset.layer; const i = +g.dataset.index;
+    // Dim edges then highlight connected ones
+    svg.querySelectorAll('.edge').forEach(el=> el.classList.add('dim'));
+
+    const outs = svg.querySelectorAll(`.edge[data-layer="${L}"][data-from="${i}"]`);
+    const ins  = L>0 ? svg.querySelectorAll(`.edge[data-layer="${L-1}"][data-to="${i}"]`) : [];
+
+    [...outs, ...ins].forEach(edge=>{
+      edge.classList.remove('dim'); edge.classList.add('highlight');
+      addEdgeLabel(edge);
+    });
+  }
+  function nodeLeave(){
+    svg.querySelectorAll('.tempLabel').forEach(n=> n.remove());
+    svg.querySelectorAll('.edge').forEach(el=> el.classList.remove('dim','highlight'));
+  }
+  function addEdgeLabel(edge){
+    const x1 = +edge.getAttribute('x1');
+    const y1 = +edge.getAttribute('y1');
+    const x2 = +edge.getAttribute('x2');
+    const y2 = +edge.getAttribute('y2');
+    const midx = (x1+x2)/2; const midy = (y1+y2)/2;
+    const dx = x2-x1, dy = y2-y1; const len = Math.max(1, Math.hypot(dx,dy));
+    const nx = -dy/len, ny = dx/len; // unit normal
+    const off = 10; // pixels above line
+    const label = document.createElementNS('http://www.w3.org/2000/svg','text');
+    label.setAttribute('x', (midx + nx*off).toFixed(1));
+    label.setAttribute('y', (midy + ny*off).toFixed(1));
+    label.setAttribute('class','edgeLabel tempLabel show');
+    label.textContent = parseFloat(edge.dataset.weight).toFixed(2);
+    svg.appendChild(label);
+  }
+
+  // ======= Inputs UI =======
+  function buildInputUI(){
+    inputRanges.innerHTML = '';
+    for(let i=0;i<model.layers[0].size;i++){
+      const box = document.createElement('div');
+      box.className = 'range';
+      const label = document.createElement('label');
+      label.textContent = `x${i}`;
+      const value = document.createElement('div');
+      value.className = 'value';
+      value.style.fontVariantNumeric = 'tabular-nums';
+      value.style.fontSize = '14px';
+      value.textContent = '0.00';
+      const slider = document.createElement('input');
+      slider.type = 'range'; slider.min = '0'; slider.max = '1'; slider.step = '0.01'; slider.value = '0.00';
+      slider.addEventListener('input', ()=>{ value.textContent = (+slider.value).toFixed(2); draw(); });
+      box.appendChild(label); box.appendChild(slider); box.appendChild(value);
+      inputRanges.appendChild(box);
+    }
+  }
+  function currentInputs(){
+    return Array.from(inputRanges.querySelectorAll('input[type=range]')).map(s=> +s.value);
+  }
+
+  // ======= Play / Pause state =======
+  let isRunning = false;
+  let isPaused = false;
+
+  function appendCalc(html){
+    const wrapper = document.createElement('div');
+    wrapper.innerHTML = html;
+    calc.appendChild(wrapper);
+    // auto-scroll unless paused
+    if(!isPaused){ calc.scrollTop = calc.scrollHeight; }
+  }
+
+  function togglePlay(){
+    if(!isRunning){
+      // start a fresh run; clear and stamp header
+      calc.innerHTML = '';
+      const ts = new Date().toLocaleTimeString();
+      const inputs = currentInputs().map(v=> v.toFixed(2)).join(', ');
+      appendCalc(`<div class="stamp">Started ${ts} · Activation: <code>${actSelect.value}</code> · Inputs: <code>[${inputs}]</code></div><div class="hr"></div>`);
+
+      isRunning = true; isPaused = false; playBtn.textContent = '⏸ Pause';
+      playForward().finally(()=>{
+        appendCalc('<div class="hr"></div><span class="dim">Done. Adjust inputs or press Play again.</span>');
+        isRunning = false; isPaused = false; playBtn.textContent = '▶ Play Forward Pass';
+      });
+    } else {
+      isPaused = !isPaused;
+      playBtn.textContent = isPaused ? '▶ Resume' : '⏸ Pause';
+      appendCalc(`<span class="stamp">${isPaused ? 'Paused' : 'Resumed'} at ${new Date().toLocaleTimeString()}</span>`);
+    }
+  }
+
+  document.getElementById('randomize').addEventListener('click', ()=>{ initWeights(); draw(); });
+  actSelect.addEventListener('change', draw);
+  playBtn.addEventListener('click', togglePlay);
+  window.addEventListener('resize', ()=>{ draw(); });
+
+  // Wait helper that respects pause
+  async function waitMs(ms){
+    const start = performance.now();
+    while(true){
+      if(!isRunning) return; // aborted externally
+      if(isPaused){
+        await new Promise(r=>{ const id = setInterval(()=>{ if(!isPaused){ clearInterval(id); r(); } }, 40); });
+      } else {
+        const elapsed = performance.now() - start;
+        if(elapsed >= ms) break;
+        await new Promise(r=> setTimeout(r, Math.min(40, ms - elapsed)));
+      }
+    }
+  }
+
+  // ======= Animation of forward propagation =======
+  function nodeGroup(L,i){ return svg.querySelector(`g.ngroup[data-layer="${L}"][data-index="${i}"]`); }
+  function setNodeValue(L,i,val){ const g=nodeGroup(L,i); if(!g) return; g.querySelector('.nodeLabel').textContent = (+val).toFixed(2); }
+  function highlightNode(L,i,on=true){ const g=nodeGroup(L,i); if(!g) return; g.classList.toggle('active-node', on); }
+
+  async function playForward(){
+    draw(); // ensure consistent state
+    appendCalc('<span class="dim">Starting forward pass…</span>');
+    const inputs = currentInputs();
+    const activation = actSelect.value;
+
+    svg.querySelectorAll('.ngroup').forEach(g=>{
+      const L = +g.dataset.layer;
+      g.classList.toggle('pending-node', L>0);
+    });
+
+    let prev = inputs.slice();
+    for(let L=0; L<model.weights.length; L++){
+      if(!isRunning) return; // early exit
+      const W = model.weights[L];
+      const nextSize = model.layers[L+1].size;
+      let pre = new Array(nextSize).fill(0);
+
+      appendCalc(`<div class="hr"></div><div><strong>Layer ${L} → ${L+1}</strong></div>`);
+
+      for(let j=0;j<nextSize;j++){
+        if(!isRunning) return;
+        highlightNode(L+1,j,true);
+        appendCalc(`<div><strong>Node ${j}</strong> · <code>z = Σ xᵢ · wᵢj</code></div>`);
+        await waitMs(300);
+
+        for(let i=0;i<prev.length;i++){
+          if(!isRunning) return;
+          const edge = svg.querySelector(`.edge[data-layer="${L}"][data-from="${i}"][data-to="${j}"]`);
+          if(!edge) continue;
+          edge.classList.add('active-edge');
+          const contrib = prev[i]*W[i][j];
+          pre[j]+= contrib;
+          const gSrc = nodeGroup(L,i); if(gSrc){ gSrc.classList.add('flash'); setTimeout(()=> gSrc.classList.remove('flash'), 400); }
+          setNodeValue(L+1,j, pre[j]);
+
+          appendCalc(`<div><span class="dim">•</span> <code>x${i} (${prev[i].toFixed(2)}) × w(${i}→${j}) (${W[i][j].toFixed(2)}) = ${contrib.toFixed(2)}</code> → <span class="dim">z</span>=<code>${pre[j].toFixed(2)}</code></div>`);
+          await waitMs(550);
+          edge.classList.remove('active-edge');
+        }
+
+        const fn = actFns[activation] || actFns.relu;
+        const outVal = (model.layers[L+1].type!=='output' && activation==='linear') ? pre[j] : fn(pre[j]);
+        setNodeValue(L+1,j, outVal);
+        appendCalc(`<div><em>Activation</em> <code>a = ${activation}(z)</code> | <span class="dim">z</span>=<code>${pre[j].toFixed(2)}</code> → <span class="dim">a</span>=<code>${outVal.toFixed(2)}</code></div>`);
+        await waitMs(450);
+        highlightNode(L+1,j,false);
+        nodeGroup(L+1,j)?.classList.remove('pending-node');
+      }
+
+      prev = new Array(nextSize).fill(0).map((_,j)=> parseFloat(nodeGroup(L+1,j).querySelector('.nodeLabel').textContent));
+    }
+  }
+
+  // Boot
+  initWeights();
+  buildInputUI();
+  draw();
+})();
+</script>
+</body>
+</html>
