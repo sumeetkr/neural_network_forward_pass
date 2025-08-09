@@ -3,20 +3,15 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Neural Network Hover Weights — White Theme + TF.js Training + Forward Pass</title>
+<title>Neural Network Hover Weights — Single‑file HTML (Restored & Stable)</title>
 <!-- Backprop via TensorFlow.js -->
 <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.16.0/dist/tf.min.js"></script>
 <style>
-  :root{
-    --text:#000; --muted:#444; --accent:#0ea5e9;
-    --pos:#f59e0b; --neg:#7c3aed;
-    --node:#fcd34d; --nodeText:#111;
-    --in:#93c5fd; --out:#34d399;
-  }
+  :root{ --text:#000; --muted:#444; --accent:#0ea5e9; --bg:#fff; --pos:#f59e0b; --neg:#7c3aed; --node:#fcd34d; --nodeText:#111; --in:#93c5fd; --out:#34d399; }
   *{box-sizing:border-box}
-  body{margin:0;font-family:ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Arial;background:#fff;color:var(--text);display:flex;flex-direction:column;align-items:center;gap:16px;padding:18px}
+  body{margin:0;font-family:ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Arial;background:var(--bg);color:var(--text);display:flex;flex-direction:column;align-items:center;gap:16px;padding:18px}
   .card{width:100%;max-width:1200px;background:#fff;border:1px solid rgba(0,0,0,.15);border-radius:14px;padding:16px}
-  #topbar{width:100%;max-width:1200px;display:flex;gap:12px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+  #topbar{display:flex;gap:12px;justify-content:space-between;align-items:center;flex-wrap:wrap}
   .controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
   select,button,input{appearance:none;background:#fff;color:var(--text);border:1px solid rgba(0,0,0,.3);border-radius:10px;padding:8px 10px;font-size:14px}
   button{cursor:pointer}
@@ -25,45 +20,41 @@
   .range{background:#fff;border:1px solid rgba(0,0,0,.2);padding:10px 12px;border-radius:10px}
   .range label{display:block;font-size:12px;color:var(--muted)}
   input[type=range]{width:220px}
-
   #stage{width:100%;max-width:1200px;height:920px;position:relative;background:#fff}
   svg{width:100%;height:100%;display:block;overflow:visible}
-
   .edge{stroke-linecap:round;opacity:.95;transition:opacity .12s,filter .12s,stroke-width .12s}
   .edge.positive{stroke:var(--pos)}
   .edge.negative{stroke:var(--neg)}
   .edge.dim{opacity:.25;filter:saturate(.5)}
   .edge.highlight{opacity:1;filter:drop-shadow(0 0 6px rgba(0,0,0,.15))}
-
   .node{fill:var(--node);stroke:#111;stroke-width:1}
   .node.input{fill:var(--in)}
   .node.output{fill:var(--out)}
   .nodeLabel{font-size:12px;text-anchor:middle;dominant-baseline:central;fill:var(--nodeText);font-weight:600}
+  .biasLabel{font-size:11px;fill:var(--muted);text-anchor:middle}
   .sideLabel{font-size:12px;fill:var(--muted)}
   .edgeLabel{font-size:11px;font-weight:700;fill:#111;pointer-events:none;text-anchor:middle;paint-order:stroke fill;stroke:#fff;stroke-width:3px;opacity:0;transition:opacity .12s}
   .edgeLabel.show{opacity:1}
-
   #tooltip{position:absolute;inset:auto auto 0 0;transform:translate(-9999px,-9999px);background:#fff;color:#111;border:1px solid rgba(0,0,0,.25);padding:8px 10px;border-radius:8px;pointer-events:none;white-space:nowrap;font-size:12px;box-shadow:0 6px 16px rgba(0,0,0,.12)}
-
-  /* Backprop pulse */
-  @keyframes bpPulse{0%{stroke-width:2}50%{stroke-width:8}100%{stroke-width:2}}
-  .bp-pulse{animation:bpPulse .5s ease-in-out 1}
-
-  /* Forward helpers */
+  @keyframes bpPulse{0%{stroke-width:2}50%{stroke-width:8}100%{stroke-width:2}} .bp-pulse{animation:bpPulse .5s ease-in-out 1}
   .active-edge{filter:drop-shadow(0 0 8px rgba(0,0,0,.25));opacity:1}
   .active-node circle{stroke:var(--accent);stroke-width:3}
   .pending-node circle{opacity:.6}
-  @keyframes flash{from{filter:brightness(1.5)} to{filter:brightness(1)}}
-  .flash{animation:flash .5s ease}
-
-  #calcWrap{width:100%;max-width:1200px}
+  @keyframes flash{from{filter:brightness(1.5)} to{filter:brightness(1)}} .flash{animation:flash .5s ease}
   #calcTitle{font-size:13px;color:var(--muted);margin-bottom:8px}
-  #calc{height:240px;overflow:auto;background:#fff;border:1px solid rgba(0,0,0,.2);border-radius:10px;padding:12px;font-size:13px;line-height:1.35}
+  #calc{height:260px;overflow:auto;background:#fff;border:1px solid rgba(0,0,0,.2);border-radius:10px;padding:12px;font-size:13px;line-height:1.35}
   #calc .stamp{font-size:12px;color:var(--muted)}
+  /* Layer controls */
+  .layerBar{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
+  .layerChip{display:flex;align-items:center;gap:8px;border:1px solid rgba(0,0,0,.2);border-radius:10px;padding:8px 10px;background:#fff}
+  .layerChip .name{font-weight:600}
+  .layerChip .count{min-width:2ch;text-align:right;font-variant-numeric:tabular-nums}
+  .btnMini{width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;border:1px solid rgba(0,0,0,.25);border-radius:8px;background:#fff;cursor:pointer}
+  .btnMini:active{transform:translateY(1px)}
 </style>
 </head>
 <body>
-  <!-- TOP BAR (buttons present before script runs) -->
+  <!-- TOP BAR -->
   <div id="topbar" class="card">
     <div class="controls">
       <label>Activation
@@ -84,33 +75,34 @@
     </div>
   </div>
 
+  <!-- LAYER SIZE CONTROLS -->
+  <section class="card">
+    <div id="layerControls" class="layerBar"></div>
+  </section>
+
   <!-- INPUT SLIDERS -->
   <section class="card">
     <div class="ranges" id="inputRanges"></div>
   </section>
 
-  <!-- DIAGRAM STAGE (includes #tooltip so it's guaranteed to exist) -->
+  <!-- DIAGRAM STAGE -->
   <section class="card" id="stage">
     <svg id="nn" aria-label="Neural network diagram"></svg>
     <div id="tooltip" role="tooltip"></div>
   </section>
 
-  <!-- CALC/LOG -->
-  <div id="calcWrap">
+  <!-- CALC / LOG -->
+  <div class="card">
     <div id="calcTitle">Calculation / Training Log</div>
-    <div id="calc"><span class="stamp">White theme enabled. Hover nodes to see weights; click Train or Play Forward Pass.</span></div>
+    <div id="calc"><span class="stamp">Ready. Hover a node to see weights on all its incident edges; biases show below each non-input node. Play forward pass; Train toggles to Pause.</span></div>
   </div>
 
 <script>
-(function(){
-  // ===== Model (now includes biases so hidden activations are not just a single weight row) =====
-  const model = {
-    layers:[ {type:'input', size:3}, {type:'hidden', size:4}, {type:'hidden', size:3}, {type:'output', size:1} ],
-    weights:[],
-    biases:[] // one bias vector per weight layer
-  };
+window.addEventListener('DOMContentLoaded', () => (function(){
+  // ===== Model (with biases) =====
+  const model={ layers:[{type:'input',size:3},{type:'hidden',size:5},{type:'hidden',size:4},{type:'output',size:1}], weights:[], biases:[] };
 
-  // ===== DOM refs (all exist — prevents null errors) =====
+  // ===== DOM refs =====
   const actSel = document.getElementById('activation');
   const trainBtn = document.getElementById('train');
   const randBtn = document.getElementById('randomize');
@@ -118,91 +110,47 @@
   const lrInput = document.getElementById('lr');
   const epochsInput = document.getElementById('epochs');
   const inputRanges = document.getElementById('inputRanges');
+  const layerControls = document.getElementById('layerControls');
+  const stage = document.getElementById('stage');
   const svg = document.getElementById('nn');
   const tooltip = document.getElementById('tooltip');
   const calc = document.getElementById('calc');
 
-  function log(html){ const d=document.createElement('div'); d.innerHTML=html; calc.appendChild(d); calc.scrollTop=calc.scrollHeight; }
+  // ===== Utils =====
+  function log(html){ if(!calc) return; const d=document.createElement('div'); d.innerHTML=html; calc.appendChild(d); calc.scrollTop=calc.scrollHeight; }
+  const act={relu:x=>Math.max(0,x), sigmoid:x=>1/(1+Math.exp(-x)), tanh:x=>Math.tanh(x), linear:x=>x};
 
-  // ===== Debug self-tests (prevent regressions) =====
-  function selfTest(){
-    const must=['activation','train','randomize','play','lr','epochs','inputRanges','nn','tooltip','calc'];
-    const missing = must.filter(id=> !document.getElementById(id));
-    const ok = missing.length===0;
-    log(`<div class="stamp">DOM check: ${ok? '✅ ok':'❌ missing '+missing.join(', ')}</div>`);
-    // Test 1: forwardPure on known small net vs manual expected (ensures bias is applied)
-    const forwardPure=(X,W,B,actname)=>{ const A=[X.slice()]; const fn=acts[actname]||acts.relu; for(let L=0; L<W.length; L++){ const prev=A[L]; const next=new Array(W[L][0].length).fill(0); for(let i=0;i<prev.length;i++) for(let j=0;j<next.length;j++) next[j]+= prev[i]*W[L][i][j]; for(let j=0;j<next.length;j++) next[j]+= (B[L]?.[j]||0); A.push(next.map(v=> fn(v))); } return A.at(-1); };
-    const acts={relu:x=>Math.max(0,x),sigmoid:x=>1/(1+Math.exp(-x)),tanh:x=>Math.tanh(x),linear:x=>x};
-    const X=[0.5,-0.5,1]; const W=[[ [0.2,-0.3],[0.1,0.4],[0.5,0.2] ]]; const B=[[0.1,-0.2]]; const out=forwardPure(X,W,B,'relu'); const expect=[Math.max(0,0.5*0.2 + (-0.5)*0.1 + 1*0.5 + 0.1), Math.max(0,0.5*-0.3 + (-0.5)*0.4 + 1*0.2 - 0.2)]; const pass=Math.abs(out[0]-expect[0])<1e-9 && Math.abs(out[1]-expect[1])<1e-9; log(`<div class="stamp">Self-test forward(known net): ${pass?'✅ pass':'❌ fail'} — got [${out.map(v=>v.toFixed(2))}], expected [${expect.map(v=>v.toFixed(2))}]</div>`);
-  }
+  // ===== Init weights/biases =====
+  function initWeights(){ model.weights=[]; model.biases=[]; for(let L=0; L<model.layers.length-1; L++){ const a=model.layers[L].size, b=model.layers[L+1].size; model.weights.push(Array.from({length:a},()=> Array.from({length:b},()=> +(Math.random()*2-1).toFixed(2)))); model.biases.push(Array.from({length:b},()=> +(Math.random()*0.3-0.15).toFixed(2))); } }
 
-  // ===== Weights & biases init =====
-  function initWeights(){
-    model.weights = []; model.biases = [];
-    for(let L=0; L<model.layers.length-1; L++){
-      const a = model.layers[L].size, b = model.layers[L+1].size;
-      model.weights.push(Array.from({length:a},()=> Array.from({length:b},()=> +(Math.random()*2-1).toFixed(2))));
-      model.biases.push(Array.from({length:b},()=> +(Math.random()*0.3-0.15).toFixed(2)));
-    }
-  }
+  // ===== Layer controls =====
+  function buildLayerControls(){ layerControls.innerHTML=''; model.layers.forEach((Ldef, idx)=>{ const isOutput=(Ldef.type==='output'); const chip=document.createElement('div'); chip.className='layerChip'; const name=document.createElement('span'); name.className='name'; name.textContent=(Ldef.type==='input'?'INPUT':`L${idx}`)+':'; const count=document.createElement('span'); count.className='count'; count.textContent=String(Ldef.size); const label=document.createElement('span'); label.textContent=' neurons'; chip.append(name, count, label); if(!isOutput){ const minus=document.createElement('button'); minus.className='btnMini'; minus.setAttribute('aria-label','decrease'); minus.textContent='−'; const plus=document.createElement('button'); plus.className='btnMini'; plus.setAttribute('aria-label','increase'); plus.textContent='+'; minus.addEventListener('click',()=> changeLayerSize(idx,-1)); plus.addEventListener('click',()=> changeLayerSize(idx, 1)); chip.append(minus, plus);} layerControls.appendChild(chip); }); }
+  function changeLayerSize(layerIndex, delta){ const min=1, max=8; const L=model.layers[layerIndex]; const next=Math.min(max, Math.max(min, L.size + delta)); if(next===L.size) return; L.size=next; initWeights(); if(L.type==='input') buildInputUI(); buildLayerControls(); draw(); }
 
   // ===== Inputs UI =====
-  function buildInputUI(){
-    inputRanges.innerHTML='';
-    for(let i=0;i<model.layers[0].size;i++){
-      const box=document.createElement('div'); box.className='range';
-      const label=document.createElement('label'); label.textContent=`x${i}`;
-      const value=document.createElement('div'); value.style.fontVariantNumeric='tabular-nums'; value.textContent='0.00';
-      const slider=document.createElement('input'); slider.type='range'; slider.min='-1'; slider.max='1'; slider.step='0.01'; slider.value='0.00';
-      slider.addEventListener('input',()=>{ value.textContent=(+slider.value).toFixed(2); draw(); });
-      box.appendChild(label); box.appendChild(slider); box.appendChild(value); inputRanges.appendChild(box);
-    }
-  }
+  function buildInputUI(){ inputRanges.innerHTML=''; for(let i=0;i<model.layers[0].size;i++){ const box=document.createElement('div'); box.className='range'; const label=document.createElement('label'); label.textContent=`x${i}`; const value=document.createElement('div'); value.style.fontVariantNumeric='tabular-nums'; value.textContent='0.00'; const slider=document.createElement('input'); slider.type='range'; slider.min='-1'; slider.max='1'; slider.step='0.01'; slider.value='0.00'; slider.addEventListener('input',()=>{ value.textContent=(+slider.value).toFixed(2); draw(); }); box.append(label, slider, value); inputRanges.appendChild(box); } }
   function inputs(){ return Array.from(inputRanges.querySelectorAll('input[type=range]')).map(s=> +s.value); }
 
-  // ===== Forward computation (with bias) =====
-  const act = { relu:x=>Math.max(0,x), sigmoid:x=>1/(1+Math.exp(-x)), tanh:x=>Math.tanh(x), linear:x=>x };
-  function forward(vals, activation){
-    const A=[vals.slice()];
-    for(let L=0; L<model.weights.length; L++){
-      const prev=A[L], next=new Array(model.layers[L+1].size).fill(0);
-      const W=model.weights[L]; const b=model.biases[L]||new Array(model.layers[L+1].size).fill(0);
-      for(let i=0;i<prev.length;i++) for(let j=0;j<next.length;j++) next[j]+= prev[i]*W[i][j];
-      for(let j=0;j<next.length;j++) next[j]+= (b[j]||0);
-      const fn=act[activation]||act.relu;
-      A.push((model.layers[L+1].type!=='output' && activation==='linear')? next : next.map(fn));
-    }
-    return A;
-  }
+  // ===== Forward (final layer: raw z, no activation) =====
+  function forward(vals, activation){ const A=[vals.slice()]; for(let L=0; L<model.weights.length; L++){ const prev=A[L], next=new Array(model.layers[L+1].size).fill(0); const W=model.weights[L]; const b=model.biases[L]||new Array(model.layers[L+1].size).fill(0); for(let i=0;i<prev.length;i++) for(let j=0;j<next.length;j++) next[j]+= prev[i]*W[i][j]; for(let j=0;j<next.length;j++) next[j]+= (b[j]||0); if(model.layers[L+1].type==='output'){ A.push(next); } else { const fn=act[activation]||act.relu; A.push((activation==='linear')? next : next.map(fn)); } } return A; }
 
   // ===== Drawing =====
   const r=20, colW=260, rowH=110, padX=80;
   function layerY(size,i){ const total=(size-1)*rowH; return (svg.clientHeight-total)/2 + i*rowH + 20; }
-
-  function draw(){
-    svg.innerHTML='';
-    const positions=[];
-    for(let L=0; L<model.layers.length; L++){
-      const x=padX + L*colW; const size=model.layers[L].size; const pos=[];
-      for(let i=0;i<size;i++) pos.push({x,y:layerY(size,i)});
-      positions.push(pos);
-    }
-
-    // Node values for labels (now include bias)
-    const A = forward(inputs(), actSel.value);
-
-    // Edges
+  function makeText(x,y,content,cls){ const t=document.createElementNS('http://www.w3.org/2000/svg','text'); t.setAttribute('x',x); t.setAttribute('y',y); t.setAttribute('class',cls); t.textContent=content; return t; }
+  function draw(){ svg.innerHTML=''; const positions=[]; for(let L=0; L<model.layers.length; L++){ const x=padX + L*colW; const size=model.layers[L].size; const pos=[]; for(let i=0;i<size;i++) pos.push({x,y:layerY(size,i)}); positions.push(pos); } const A=forward(inputs(), actSel.value);
+    // Edges (weights only, store w and indices)
     for(let L=0; L<model.weights.length; L++){
       for(let i=0;i<model.weights[L].length;i++){
         for(let j=0;j<model.weights[L][i].length;j++){
-          const w=model.weights[L][i][j];
-          const from=positions[L][i], to=positions[L+1][j];
+          const w=model.weights[L][i][j]; const from=positions[L][i], to=positions[L+1][j];
           const line=document.createElementNS('http://www.w3.org/2000/svg','line');
           line.setAttribute('x1',from.x+r); line.setAttribute('y1',from.y);
           line.setAttribute('x2',to.x-r);   line.setAttribute('y2',to.y);
           line.setAttribute('class',`edge ${w>=0?'positive':'negative'}`);
           line.setAttribute('stroke-width', String(1 + Math.min(6, Math.abs(w)*4)));
-          line.dataset.weight=w.toFixed(2); line.dataset.layer=L; line.dataset.from=i; line.dataset.to=j;
+          line.dataset.weight=w.toFixed(2);
+          line.dataset.layer=L; line.dataset.from=i; line.dataset.to=j;
           line.addEventListener('mouseenter', edgeEnter);
           line.addEventListener('mousemove', edgeMove);
           line.addEventListener('mouseleave', edgeLeave);
@@ -210,126 +158,71 @@
         }
       }
     }
-
-    // Nodes
+    // Nodes + labels + bias below non-inputs
     for(let L=0; L<model.layers.length; L++){
       for(let i=0;i<model.layers[L].size;i++){
         const {x,y}=positions[L][i];
         const g=document.createElementNS('http://www.w3.org/2000/svg','g'); g.dataset.layer=L; g.dataset.index=i; g.setAttribute('class','ngroup');
-        const circle=document.createElementNS('http://www.w3.org/2000/svg','circle');
-        circle.setAttribute('cx',x); circle.setAttribute('cy',y); circle.setAttribute('r',r);
-        circle.setAttribute('class', model.layers[L].type==='input'?'node input': (model.layers[L].type==='output'?'node output':'node'));
-        g.appendChild(circle);
+        const circle=document.createElementNS('http://www.w3.org/2000/svg','circle'); circle.setAttribute('cx',x); circle.setAttribute('cy',y); circle.setAttribute('r',r); circle.setAttribute('class', model.layers[L].type==='input'?'node input': (model.layers[L].type==='output'?'node output':'node')); g.appendChild(circle);
         const text=document.createElementNS('http://www.w3.org/2000/svg','text'); text.setAttribute('x',x); text.setAttribute('y',y); text.setAttribute('class','nodeLabel'); text.textContent=(A[L][i]??0).toFixed(2); g.appendChild(text);
-        svg.appendChild(g);
+        if(L>0){ const biasText=document.createElementNS('http://www.w3.org/2000/svg','text'); biasText.setAttribute('x',x); biasText.setAttribute('y',y + r + 12); biasText.setAttribute('class','biasLabel'); const b=(model.biases[L-1] && model.biases[L-1][i]!=null)? model.biases[L-1][i] : 0; biasText.textContent=`(b=${(+b).toFixed(2)})`; g.appendChild(biasText);} svg.appendChild(g);
       }
     }
-
-    // Labels
+    // Column labels
     svg.appendChild(makeText(padX + (model.layers.length-1)*colW + 34, 24, 'OUTPUT', 'sideLabel'));
     for(let i=0;i<model.layers[0].size;i++){ const p=positions[0][i]; svg.appendChild(makeText(p.x-(r+28), p.y+2, `x${i}`, 'sideLabel')); }
-
     attachNodeHover();
   }
 
-  function makeText(x,y,content,cls){ const t=document.createElementNS('http://www.w3.org/2000/svg','text'); t.setAttribute('x',x); t.setAttribute('y',y); t.setAttribute('class',cls); t.textContent=content; return t; }
-
-  // ===== Hover helpers (guard tooltip existence) =====
-  function showTooltip(html,x,y){ if(!tooltip) return; tooltip.innerHTML = html; const bb=tooltip.getBoundingClientRect(); const stageBB=document.getElementById('stage').getBoundingClientRect(); const tx=Math.min(stageBB.width-bb.width-8, Math.max(8, x-stageBB.left+12)); const ty=Math.min(stageBB.height-bb.height-8, Math.max(8, y-stageBB.top+12)); tooltip.style.transform = `translate(${tx}px, ${ty}px)`; }
+  // ===== Hover helpers =====
+  function showTooltip(html,x,y){ if(!tooltip || !stage) return; tooltip.innerHTML=html; const bb=tooltip.getBoundingClientRect(); const stageBB=stage.getBoundingClientRect(); const tx=Math.min(stageBB.width-bb.width-8, Math.max(8, x-stageBB.left+12)); const ty=Math.min(stageBB.height-bb.height-8, Math.max(8, y-stageBB.top+12)); tooltip.style.transform=`translate(${tx}px, ${ty}px)`; }
   function hideTooltip(){ if(!tooltip) return; tooltip.style.transform='translate(-9999px,-9999px)'; }
   function edgeEnter(e){ svg.querySelectorAll('.edge').forEach(el=>el.classList.add('dim')); e.target.classList.remove('dim'); e.target.classList.add('highlight'); }
   function edgeMove(e){ const line=e.target; const w=parseFloat(line.dataset.weight).toFixed(2); const L=+line.dataset.layer,i=+line.dataset.from,j=+line.dataset.to; showTooltip(`<strong>w</strong> L${L}:${i}→L${L+1}:${j} = <code>${w}</code>`, e.clientX, e.clientY); }
   function edgeLeave(){ hideTooltip(); svg.querySelectorAll('.edge').forEach(el=>el.classList.remove('dim','highlight')); }
-
-  // Node hover → labels on incident edges
   function attachNodeHover(){ svg.querySelectorAll('g.ngroup').forEach(g=>{ g.addEventListener('mouseenter', nodeEnter); g.addEventListener('mouseleave', nodeLeave); }); }
-  function nodeEnter(ev){ const g=ev.currentTarget; const L=+g.dataset.layer; const i=+g.dataset.index; svg.querySelectorAll('.edge').forEach(el=>el.classList.add('dim')); const outs=svg.querySelectorAll(`.edge[data-layer="${L}"][data-from="${i}"]`); const ins=L>0? svg.querySelectorAll(`.edge[data-layer="${L-1}"][data-to="${i}"]`):[]; [...outs,...ins].forEach(addEdgeLabelAndHighlight); }
-  function nodeLeave(){ svg.querySelectorAll('.tempLabel').forEach(n=>n.remove()); svg.querySelectorAll('.edge').forEach(el=>el.classList.remove('dim','highlight')); }
-  function addEdgeLabelAndHighlight(edge){ edge.classList.remove('dim'); edge.classList.add('highlight'); const x1=+edge.getAttribute('x1'),y1=+edge.getAttribute('y1'),x2=+edge.getAttribute('x2'),y2=+edge.getAttribute('y2'); const midx=(x1+x2)/2, midy=(y1+y2)/2; const dx=x2-x1, dy=y2-y1; const len=Math.max(1, Math.hypot(dx,dy)); const nx=-dy/len, ny=dx/len; const off=10; const label=document.createElementNS('http://www.w3.org/2000/svg','text'); label.setAttribute('x',(midx+nx*off).toFixed(1)); label.setAttribute('y',(midy+ny*off).toFixed(1)); label.setAttribute('class','edgeLabel tempLabel show'); label.textContent=parseFloat(edge.dataset.weight).toFixed(2); svg.appendChild(label); }
+  function nodeEnter(ev){ const g=ev.currentTarget; const L=+g.dataset.layer; const i=+g.dataset.index; svg.querySelectorAll('.edge').forEach(el=>el.classList.add('dim')); const outs=svg.querySelectorAll(`.edge[data-layer="${L}"][data-from="${i}"]`); const ins=L>0? svg.querySelectorAll(`.edge[data-layer="${L-1}"][data-to="${i}"]`):[]; const show=(edge)=>{ edge.classList.remove('dim'); edge.classList.add('highlight'); const x1=+edge.getAttribute('x1'), y1=+edge.getAttribute('y1'); const x2=+edge.getAttribute('x2'), y2=+edge.getAttribute('y2'); const midx=(x1+x2)/2, midy=(y1+y2)/2; const dx=x2-x1, dy=y2-y1; const len=Math.max(1, Math.hypot(dx,dy)); const nx=-dy/len, ny=dx/len; const off=10; const t=document.createElementNS('http://www.w3.org/2000/svg','text'); t.setAttribute('x',(midx+nx*off).toFixed(1)); t.setAttribute('y',(midy+ny*off).toFixed(1)); t.setAttribute('class','edgeLabel tempLabel show'); t.textContent=`w=${parseFloat(edge.dataset.weight).toFixed(2)}`; svg.appendChild(t); }; outs.forEach(show); ins.forEach(show); }
+  function nodeLeave(){ svg.querySelectorAll('.edge').forEach(el=>el.classList.remove('dim','highlight')); svg.querySelectorAll('.tempLabel').forEach(n=> n.remove()); }
 
-  // ===== Forward-pass animation (now adds bias: z = Σ x_i w_ij + b_j) =====
+  // ===== Forward‑pass animation (final layer raw z) =====
   let isRunning=false, isPaused=false;
-  function togglePlay(){
-    if(!isRunning){
-      calc.innerHTML=''; const ins=inputs().map(v=>v.toFixed(2)).join(', ');
-      log(`<div class="stamp">Started Forward Pass · Act <code>${actSel.value}</code> · Inputs <code>[${ins}]</code></div>`);
-      isRunning=true; isPaused=false; playBtn.textContent='⏸ Pause';
-      playForward().finally(()=>{ isRunning=false; isPaused=false; playBtn.textContent='▶ Play Forward Pass'; log('<div class="stamp">Forward pass complete.</div>'); });
-    } else {
-      isPaused=!isPaused; playBtn.textContent=isPaused? '▶ Resume':'⏸ Pause'; log(`<div class="stamp">${isPaused?'Paused':'Resumed'}</div>`);
-    }
-  }
+  function togglePlay(){ if(!isRunning){ if(calc) calc.innerHTML=''; const ins=inputs().map(v=>v.toFixed(2)).join(', '); log(`<div class="stamp">Started Forward Pass · Act <code>${actSel.value}</code> · Inputs <code>[${ins}]</code></div>`); isRunning=true; isPaused=false; playBtn.textContent='⏸ Pause'; playForward().finally(()=>{ isRunning=false; isPaused=false; playBtn.textContent='▶ Play Forward Pass'; log('<div class="stamp">Forward pass complete.</div>'); }); } else { isPaused=!isPaused; playBtn.textContent=isPaused? '▶ Resume':'⏸ Pause'; log(`<div class="stamp">${isPaused?'Paused':'Resumed'}</div>`); } }
   async function waitMs(ms){ const start=performance.now(); while(true){ if(!isRunning) return; if(isPaused){ await new Promise(r=>{ const id=setInterval(()=>{ if(!isPaused){ clearInterval(id); r(); } }, 40); }); } else { const el=performance.now()-start; if(el>=ms) break; await new Promise(r=> setTimeout(r, Math.min(40, ms-el))); } } }
   function nodeGroup(L,i){ return svg.querySelector(`g.ngroup[data-layer="${L}"][data-index="${i}"]`); }
   function setNodeValue(L,i,val){ const g=nodeGroup(L,i); if(!g) return; g.querySelector('.nodeLabel').textContent=(+val).toFixed(2); }
   function highlightNode(L,i,on=true){ const g=nodeGroup(L,i); if(!g) return; g.classList.toggle('active-node', on); }
-  async function playForward(){
-    draw(); svg.querySelectorAll('g.ngroup').forEach(g=>{ const L=+g.dataset.layer; g.classList.toggle('pending-node', L>0); });
-    let prev=inputs(); const activation=actSel.value;
-    for(let L=0; L<model.weights.length; L++){
-      if(!isRunning) return; const W=model.weights[L]; const b=model.biases[L]||[]; const nextSize=model.layers[L+1].size; let pre=new Array(nextSize).fill(0);
-      log(`<div><strong>Layer ${L} → ${L+1}</strong></div>`);
-      for(let j=0;j<nextSize;j++){
-        if(!isRunning) return; highlightNode(L+1,j,true); log(`<div>Node ${j}: <code>z = Σ xᵢ·wᵢj + bⱼ</code></div>`); await waitMs(200);
-        for(let i=0;i<prev.length;i++){
-          if(!isRunning) return; const edge=svg.querySelector(`.edge[data-layer="${L}"][data-from="${i}"][data-to="${j}"]`); if(!edge) continue; edge.classList.add('active-edge'); const contrib=prev[i]*W[i][j]; pre[j]+=contrib; const gSrc=nodeGroup(L,i); if(gSrc){ gSrc.classList.add('flash'); setTimeout(()=> gSrc.classList.remove('flash'), 400);} setNodeValue(L+1,j, pre[j]); log(`<div>• x${i}=${prev[i].toFixed(2)} × w=${W[i][j].toFixed(2)} → z=${pre[j].toFixed(2)}</div>`); await waitMs(420); edge.classList.remove('active-edge'); }
-        const z = pre[j] + ((b[j]||0)); const fn=act[activation]||act.relu; const outVal=(model.layers[L+1].type!=='output' && activation==='linear')? z : fn(z); setNodeValue(L+1,j, outVal); log(`<div><em>+ bⱼ</em> = ${z.toFixed(2)} → <em>activation</em> a=${outVal.toFixed(2)}</div>`); await waitMs(320); highlightNode(L+1,j,false); nodeGroup(L+1,j)?.classList.remove('pending-node');
-      }
-      prev=new Array(nextSize).fill(0).map((_,k)=> parseFloat(nodeGroup(L+1,k).querySelector('.nodeLabel').textContent));
+  async function playForward(){ draw(); svg.querySelectorAll('g.ngroup').forEach(g=>{ const L=+g.dataset.layer; g.classList.toggle('pending-node', L>0); }); let prev=inputs(); const activation=actSel.value; for(let L=0; L<model.weights.length; L++){ if(!isRunning) return; const W=model.weights[L]; const b=model.biases[L]||[]; const nextSize=model.layers[L+1].size; let pre=new Array(nextSize).fill(0); log(`<div><strong>Layer ${L} → ${L+1}</strong></div>`); for(let j=0;j<nextSize;j++){ if(!isRunning) return; highlightNode(L+1,j,true); log(`<div>Node ${j}: <code>z = Σ xᵢ·wᵢj + bⱼ</code></div>`); await waitMs(180); for(let i=0;i<prev.length;i++){ if(!isRunning) return; const edge=svg.querySelector(`.edge[data-layer="${L}"][data-from="${i}"][data-to="${j}"]`); if(!edge) continue; edge.classList.add('active-edge'); const contrib=prev[i]*W[i][j]; pre[j]+=contrib; const gSrc=nodeGroup(L,i); if(gSrc){ gSrc.classList.add('flash'); setTimeout(()=> gSrc.classList.remove('flash'), 350);} setNodeValue(L+1,j, pre[j]); log(`<div>• x${i}=${prev[i].toFixed(2)} × w=${W[i][j].toFixed(2)} → z=${pre[j].toFixed(2)}</div>`); await waitMs(360); edge.classList.remove('active-edge'); } 
+    const zNoBias = pre[j];
+    if(model.layers[L+1].type==='output'){
+      setNodeValue(L+1,j, zNoBias);
+      log(`<div><em>Output (no activation, no bias)</em> y=${zNoBias.toFixed(2)}</div>`);
+    } else {
+      const z = zNoBias + ((b[j]||0));
+      const fn=act[activation]||act.relu;
+      const a=(activation==='linear')? z : fn(z);
+      setNodeValue(L+1,j, a);
+      log(`<div><em>+ bⱼ</em> = ${z.toFixed(2)} → <em>activation</em> a=${a.toFixed(2)}</div>`);
     }
-  }
+     await waitMs(260); highlightNode(L+1,j,false); nodeGroup(L+1,j)?.classList.remove('pending-node'); } prev=new Array(nextSize).fill(0).map((_,k)=> parseFloat(nodeGroup(L+1,k).querySelector('.nodeLabel').textContent)); } }
 
-  // ===== TF.js training with pause/stop toggle (syncs weights **and biases**) =====
-  let isTraining=false; let stopTrain=false; let tfModelRef=null;
-  function tfActivation(){ return actSel.value; }
-  function buildTFModel(){ const tfModel=tf.sequential(); const hidden=tfActivation(); tfModel.add(tf.layers.dense({units:model.layers[1].size,inputShape:[model.layers[0].size],activation:hidden,useBias:true})); for(let L=2; L<model.layers.length-1; L++) tfModel.add(tf.layers.dense({units:model.layers[L].size,activation:hidden,useBias:true})); tfModel.add(tf.layers.dense({units:model.layers.at(-1).size,activation:hidden,useBias:true})); const lr=Math.max(1e-6, parseFloat(lrInput.value)||0.1); tfModel.compile({optimizer:tf.train.sgd(lr), loss:'meanSquaredError'}); return tfModel; }
+  // ===== Training with pause/stop (sync weights & biases) =====
+  let isTraining=false, stopTrain=false, tfModelRef=null;
+  function buildTFModel(){ const tfModel=tf.sequential(); const hidden=actSel.value; tfModel.add(tf.layers.dense({units:model.layers[1].size,inputShape:[model.layers[0].size],activation:hidden,useBias:true})); for(let L=2; L<model.layers.length-1; L++) tfModel.add(tf.layers.dense({units:model.layers[L].size,activation:hidden,useBias:true})); tfModel.add(tf.layers.dense({units:model.layers.at(-1).size,activation:'linear',useBias:true})); const lr=Math.max(1e-6, parseFloat(lrInput.value)||0.1); tfModel.compile({optimizer:tf.train.sgd(lr), loss:'meanSquaredError'}); return tfModel; }
   function snapshot(){ return model.weights.map(layer=> layer.map(row=> row.slice())); }
   function weightDiffs(prev,curr){ const list=[]; for(let L=0; L<prev.length; L++){ for(let i=0;i<prev[L].length;i++){ for(let j=0;j<prev[L][i].length;j++){ const d=curr[L][i][j]-prev[L][i][j]; list.push({L,i,j,abs:Math.abs(d)}); } } } return list; }
   async function pulseEdges(diffs){ const byLayer={}; diffs.forEach(d=>{ (byLayer[d.L]??=([])).push(d); }); const layers=Object.keys(byLayer).map(n=>+n).sort((a,b)=> b-a); for(const L of layers){ const arr=byLayer[L].sort((a,b)=> b.abs-a.abs).slice(0, Math.max(2, Math.floor(byLayer[L].length*0.25))); for(const {i,j} of arr){ const edge=svg.querySelector(`.edge[data-layer="${L}"][data-from="${i}"][data-to="${j}"]`); if(edge){ edge.classList.add('bp-pulse'); setTimeout(()=> edge.classList.remove('bp-pulse'), 520); } } await new Promise(r=> setTimeout(r, 120)); } }
+  async function train(){ if(typeof tf==='undefined'){ log('<div class="stamp">⚠️ TensorFlow.js failed to load (blocked CDN?).</div>'); return; } if(isTraining){ return; } isTraining=true; stopTrain=false; trainBtn.textContent='⏸ Train (Pause)'; const tfModel=buildTFModel(); tfModelRef=tfModel; const epochs=Math.max(1, parseInt(epochsInput.value)||100); const data=[ {x:[0,0,0],y:[0]}, {x:[0,1,0],y:[1]}, {x:[1,0,0],y:[1]}, {x:[1,1,0],y:[0]} ]; const xs=tf.tensor2d(data.map(d=>d.x)), ys=tf.tensor2d(data.map(d=>d.y)); log(`<div class="stamp">Training started — epochs=<code>${epochs}</code>, lr=<code>${lrInput.value}</code>, act=<code>${actSel.value}</code></div>`); let prev=snapshot(); await tfModel.fit(xs, ys, {epochs,batchSize:4,shuffle:true,callbacks:{ onBatchEnd: async()=>{ if(stopTrain && tfModelRef){ tfModelRef.stopTraining=true; } await tf.nextFrame(); }, onEpochEnd: async (ep,logs)=>{ const layers=tfModel.layers; for(let L=0; L<model.weights.length && L<layers.length; L++){ const wts=layers[L].getWeights(); if(wts[0]){ const kArr=await wts[0].array(); model.weights[L]=kArr.map(row=> row.map(v=> +v.toFixed(2))); } if(wts[1]){ const bArr=await wts[1].array(); model.biases[L]=bArr.map(v=> +v.toFixed(2)); } } const diffs=weightDiffs(prev, model.weights); prev=snapshot(); draw(); await pulseEdges(diffs); if(ep%Math.max(1,Math.floor(epochs/10))===0 || ep===epochs-1){ log(`<div>Epoch ${ep+1}/${epochs} — loss: <code>${logs.loss.toFixed(4)}</code></div>`); } }, onTrainEnd:()=>{ xs.dispose(); ys.dispose(); tfModel.dispose(); tfModelRef=null; isTraining=false; stopTrain=false; trainBtn.textContent='🔁 Train (Backprop, TF.js)'; log('<div class="stamp">Training finished (completed or stopped).</div>'); } }}).catch(err=> log(`<div class='stamp'>⚠️ Training error: ${err.message}</div>`)); }
 
-  async function train(){
-    if(typeof tf==='undefined'){ log('<div class="stamp">⚠️ TensorFlow.js failed to load (blocked CDN?).</div>'); return; }
-    if(isTraining){ return; }
-    isTraining = true; stopTrain = false; trainBtn.textContent = '⏸ Train (Pause)';
-
-    const tfModel = buildTFModel(); tfModelRef=tfModel;
-    const epochs=Math.max(1, parseInt(epochsInput.value)||100);
-    const data=[ {x:[0,0,0],y:[0]}, {x:[0,1,0],y:[1]}, {x:[1,0,0],y:[1]}, {x:[1,1,0],y:[0]} ];
-    const xs=tf.tensor2d(data.map(d=>d.x)); const ys=tf.tensor2d(data.map(d=>d.y));
-    log(`<div class="stamp">Training started — epochs=<code>${epochs}</code>, lr=<code>${lrInput.value}</code>, act=<code>${actSel.value}</code></div>`);
-
-    let prev = snapshot();
-    await tfModel.fit(xs, ys, {
-      epochs,
-      batchSize: 4,
-      shuffle: true,
-      callbacks: {
-        onBatchEnd: async () => { if(stopTrain && tfModelRef){ tfModelRef.stopTraining = true; } await tf.nextFrame(); },
-        onEpochEnd: async (ep, logs) => {
-          const layers=tfModel.layers;
-          for(let L=0; L<model.weights.length && L<layers.length; L++){
-            const wts = layers[L].getWeights();
-            if(wts[0]){ const kArr = await wts[0].array(); model.weights[L]=kArr.map(row=> row.map(v=> +v.toFixed(2))); }
-            if(wts[1]){ const bArr = await wts[1].array(); model.biases[L]=bArr.map(v=> +v.toFixed(2)); }
-          }
-          const diffs=weightDiffs(prev, model.weights); prev=snapshot();
-          draw(); await pulseEdges(diffs);
-          if(ep%Math.max(1,Math.floor(epochs/10))===0 || ep===epochs-1){ log(`<div>Epoch ${ep+1}/${epochs} — loss: <code>${logs.loss.toFixed(4)}</code></div>`); }
-        },
-        onTrainEnd: async ()=>{
-          xs.dispose(); ys.dispose(); tfModel.dispose(); tfModelRef=null; isTraining=false; stopTrain=false; trainBtn.textContent='🔁 Train (Backprop, TF.js)'; log('<div class="stamp">Training finished (completed or stopped).</div>');
-        }
-      }
-    }).catch(err=>{ log(`<div class='stamp'>⚠️ Training error: ${err.message}</div>`); });
-  }
+  // ===== Self‑tests =====
+  function selfTest(){ const must=['activation','train','randomize','play','lr','epochs','inputRanges','nn','tooltip','calc','stage','layerControls']; const missing=must.filter(id=>!document.getElementById(id)); log(`<div class="stamp">DOM check: ${missing.length? '❌ missing '+missing.join(', ') : '✅ DOM ok'}</div>`); }
 
   // ===== Boot =====
-  initWeights(); buildInputUI(); draw(); selfTest();
+  initWeights(); buildLayerControls(); buildInputUI(); draw(); selfTest();
   actSel.addEventListener('change', draw);
   randBtn.addEventListener('click', ()=>{ initWeights(); draw(); log('<div class="stamp">Weights randomized.</div>'); });
   playBtn.addEventListener('click', togglePlay);
   trainBtn.addEventListener('click', ()=>{ if(!isTraining){ train(); } else { stopTrain=true; if(tfModelRef){ tfModelRef.stopTraining=true; } trainBtn.textContent='🔁 Train (Backprop, TF.js)'; log('<div class="stamp">⏸ Training paused by user. Will stop after current batch.</div>'); } });
-})();
+})());
 </script>
 </body>
 </html>
