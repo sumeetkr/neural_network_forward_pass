@@ -1,0 +1,1054 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Self-Attention Visualizer</title>
+    <style>
+        /* KaTeX CSS embedded to avoid CORS issues */
+        .katex{font:normal 1.21em KaTeX_Main,Times New Roman,serif;line-height:1.2;text-indent:0;text-rendering:auto;border-color:currentColor}
+        .katex *{-ms-high-contrast-adjust:none!important;border-color:currentColor}
+        .katex .katex-version:after{content:"0.16.8"}
+        .katex .katex-mathml{position:absolute;clip:rect(1px,1px,1px,1px);padding:0;border:0;height:1px;width:1px;overflow:hidden}
+        .katex .katex-html>.newline{display:block}
+        .katex .base{position:relative;white-space:nowrap;width:min-content}
+        .katex .base,.katex .strut{display:inline-block}
+        .katex .textbf{font-weight:700}
+        .katex .textit{font-style:italic}
+        .katex .textrm{font-family:KaTeX_Main}
+        .katex .textsf{font-family:KaTeX_SansSerif}
+        .katex .texttt{font-family:KaTeX_Typewriter}
+        .katex .mathnormal{font-family:KaTeX_Math;font-style:italic}
+        .katex .mathit{font-family:KaTeX_Main;font-style:italic}
+        .katex .mathrm{font-style:normal}
+        .katex .mathbf{font-family:KaTeX_Main;font-weight:700}
+        .katex .boldsymbol{font-family:KaTeX_Math;font-weight:700;font-style:italic}
+        .katex .amsrm,.katex .mathbb,.katex .textbb{font-family:KaTeX_AMS}
+        .katex .mathcal{font-family:KaTeX_Caligraphic}
+        .katex .mathfrak,.katex .textfrak{font-family:KaTeX_Fraktur}
+        .katex .mathscr,.katex .textscr{font-family:KaTeX_Script}
+        .katex .mathsf,.katex .textsf{font-family:KaTeX_SansSerif}
+        .katex .mathtt{font-family:KaTeX_Typewriter}
+        .katex .mord{color:inherit}
+        .katex .mord.text{font-family:KaTeX_Main}
+        .katex .mbin{color:inherit}
+        .katex .mrel{color:inherit}
+        .katex .mopen,.katex .mclose{color:inherit}
+        .katex .minner{color:inherit}
+        .katex .mpunct{color:inherit}
+        .katex .msupsub{text-align:left}
+        .katex .mfrac>span>span{text-align:center}
+        .katex .mfrac .frac-line{width:100%;border-bottom-style:solid;border-bottom-width:0.04em;margin:0}
+        .katex .mfrac .frac-line:after{content:""}
+        .katex .mfrac .frac-line:before{content:""}
+        .katex .nulldelimiter{width:0}
+        .katex .delimsizing{position:relative}
+        .katex .pstrut{display:inline-block}
+        .katex .sizing{position:relative}
+        .katex .reset-size1.size1,.katex .size1{font-size:1em}
+        .katex .reset-size1.size2,.katex .size2{font-size:1.2em}
+        .katex .reset-size1.size3,.katex .size3{font-size:1.4em}
+        .katex .reset-size1.size4,.katex .size4{font-size:1.6em}
+        .katex .reset-size1.size5,.katex .size5{font-size:1.8em}
+        .katex .reset-size1.size6,.katex .size6{font-size:2em}
+        .katex .reset-size1.size7,.katex .size7{font-size:2.4em}
+        .katex .reset-size1.size8,.katex .size8{font-size:2.88em}
+        .katex .reset-size1.size9,.katex .size9{font-size:3.456em}
+        .katex .reset-size1.size10,.katex .size10{font-size:4.148em}
+        .katex .reset-size1.size11,.katex .size11{font-size:4.976em}
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background: linear-gradient(135deg, #6c757d 0%, #495057 100%);
+            color: #333;
+            min-height: 100vh;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.1);
+        }
+        
+        h1 {
+            text-align: center;
+            color: #4a5568;
+            margin-bottom: 30px;
+            font-size: 2.2em;
+        }
+        
+        .controls {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+        
+        .input-group {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+        
+        label {
+            font-weight: 600;
+            color: #4a5568;
+            font-size: 0.9em;
+        }
+        
+        input, select, button {
+            padding: 8px 12px;
+            border: 2px solid #e2e8f0;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: all 0.2s;
+        }
+        
+        input:focus, select:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+        
+        button {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            cursor: pointer;
+            font-weight: 600;
+            transition: transform 0.2s;
+        }
+        
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+        
+        .diagram-container {
+            background: #f8fafc;
+            border: 2px solid #e2e8f0;
+            border-radius: 15px;
+            padding: 30px;
+            margin: 20px 0;
+            text-align: center;
+        }
+        
+        .flow-diagram {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 15px;
+        }
+        
+        .flow-step {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-weight: bold;
+            min-width: 120px;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
+        }
+        
+        .flow-step.input {
+            background: linear-gradient(135deg, #48bb78, #38a169);
+        }
+        
+        .flow-step.operation {
+            background: linear-gradient(135deg, #ed8936, #dd6b20);
+        }
+        
+        .flow-step.output {
+            background: linear-gradient(135deg, #9f7aea, #805ad5);
+        }
+        
+        .flow-arrow {
+            width: 0;
+            height: 0;
+            border-left: 10px solid transparent;
+            border-right: 10px solid transparent;
+            border-top: 15px solid #4a5568;
+        }
+        
+        .parallel-inputs {
+            display: flex;
+            justify-content: center;
+            gap: 30px;
+            flex-wrap: wrap;
+        }
+        
+        .parallel-arrows {
+            display: flex;
+            justify-content: center;
+            gap: 30px;
+        }
+        
+        .step-container {
+            margin-bottom: 30px;
+            padding: 20px;
+            border-radius: 15px;
+            border: 2px solid #e2e8f0;
+            transition: all 0.3s;
+        }
+        
+        .step-container.active {
+            border-color: #667eea;
+            background: linear-gradient(135deg, rgba(102, 126, 234, 0.05), rgba(118, 75, 162, 0.05));
+            transform: scale(1.02);
+            box-shadow: 0 10px 30px rgba(102, 126, 234, 0.1);
+        }
+        
+        .step-title {
+            font-size: 1.3em;
+            font-weight: bold;
+            color: #4a5568;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .step-number {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 0.9em;
+        }
+        
+        .matrix-container {
+            display: flex;
+            gap: 20px;
+            align-items: center;
+            flex-wrap: wrap;
+            margin: 20px 0;
+        }
+        
+        .matrix {
+            border: 2px solid #4a5568;
+            border-radius: 10px;
+            padding: 10px;
+            background: #f8f9fa;
+        }
+        
+        .matrix-label {
+            text-align: center;
+            font-weight: bold;
+            color: #4a5568;
+            margin-bottom: 10px;
+            font-size: 1.1em;
+        }
+        
+        .matrix-grid {
+            display: grid;
+            gap: 5px;
+            margin: 10px 0;
+        }
+        
+        .matrix-cell {
+            width: 50px;
+            height: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 1px solid #cbd5e0;
+            border-radius: 5px;
+            font-size: 12px;
+            font-weight: bold;
+            transition: all 0.3s;
+        }
+        
+        .matrix-cell.highlighted {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            transform: scale(1.1);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+        
+        .operator {
+            font-size: 2em;
+            font-weight: bold;
+            color: #667eea;
+            display: flex;
+            align-items: center;
+        }
+        
+        .word-tokens {
+            display: flex;
+            gap: 10px;
+            margin: 15px 0;
+            flex-wrap: wrap;
+        }
+        
+        .token {
+            padding: 8px 15px;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            border-radius: 20px;
+            font-weight: bold;
+            transition: all 0.3s;
+        }
+        
+        .token.active {
+            transform: scale(1.1);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+        
+        .attention-scores {
+            margin-top: 15px;
+        }
+        
+        .score-bar {
+            display: flex;
+            align-items: center;
+            margin: 5px 0;
+            gap: 10px;
+        }
+        
+        .score-label {
+            min-width: 80px;
+            font-weight: bold;
+            color: #4a5568;
+        }
+        
+        .bar {
+            height: 20px;
+            background: linear-gradient(90deg, #667eea, #764ba2);
+            border-radius: 10px;
+            transition: all 0.5s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 12px;
+            font-weight: bold;
+        }
+        
+        .formula {
+            background: #f1f5f9;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 15px 0;
+            border-left: 4px solid #667eea;
+            text-align: center;
+            font-size: 18px;
+        }
+        
+        .explanation {
+            background: #e6fffa;
+            padding: 15px;
+            border-radius: 10px;
+            margin: 15px 0;
+            border-left: 4px solid #38b2ac;
+            color: #234e52;
+        }
+        
+        .progress-bar {
+            height: 6px;
+            background: #e2e8f0;
+            border-radius: 3px;
+            margin: 20px 0;
+            overflow: hidden;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea, #764ba2);
+            border-radius: 3px;
+            transition: width 0.5s ease;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🧠 Self-Attention Mechanism Visualizer</h1>
+        
+        <div class="controls">
+            <div class="input-group">
+                <label for="sentence">Input Sentence:</label>
+                <input type="text" id="sentence" value="The cat sat on mat" placeholder="Enter a sentence">
+            </div>
+            
+            <div class="input-group">
+                <label for="d_model">Model Dimension:</label>
+                <select id="d_model">
+                    <option value="4">4 (Simple)</option>
+                    <option value="6">6 (Medium)</option>
+                    <option value="8">8 (Complex)</option>
+                </select>
+            </div>
+            
+            <div class="input-group">
+                <label for="focus_word">Focus Word:</label>
+                <select id="focus_word"></select>
+            </div>
+            
+            <button onclick="generateVisualization()">Generate Visualization</button>
+            <button onclick="playAnimation()">Play Animation</button>
+        </div>
+        
+        <div class="progress-bar">
+            <div class="progress-fill" id="progress" style="width: 0%"></div>
+        </div>
+        
+        <div id="visualization"></div>
+    </div>
+
+    <script>
+        let currentStep = 0;
+        let animationInterval;
+        let words = [];
+        let matrices = {};
+        let focusWordIndex = 0;
+        
+        function renderLatex(element, latex) {
+            // More robust LaTeX-like rendering
+            let html = latex;
+            
+            // Handle aligned environments first
+            html = html.replace(/\\begin\{aligned\}([\s\S]*?)\\end\{aligned\}/g, function(match, content) {
+                return content
+                    .split('\\\\')
+                    .map(line => line.trim().replace(/&/g, ''))
+                    .filter(line => line.length > 0)
+                    .join('<br>');
+            });
+            
+            // Handle text commands
+            html = html.replace(/\\text\{([^}]*)\}/g, function(match, text) {
+                return text.replace(/_/g, '_'); // Keep underscores as is
+            });
+            
+            // Handle fractions with nested braces
+            html = html.replace(/\\frac\{([^{}]*(?:\{[^}]*\}[^{}]*)*)\}\{([^{}]*(?:\{[^}]*\}[^{}]*)*)\}/g, 
+                '<span style="display:inline-block;text-align:center;vertical-align:middle;margin:0 3px;font-size:0.9em;"><span style="border-bottom:1px solid;padding:0 5px;display:block;">$1</span><span style="padding:0 5px;display:block;">$2</span></span>');
+            
+            // Handle subscripts and superscripts
+            html = html.replace(/_\{([^}]+)\}/g, '<sub>$1</sub>');
+            html = html.replace(/\^\{([^}]+)\}/g, '<sup>$1</sup>');
+            html = html.replace(/_(\w+)/g, '<sub>$1</sub>');
+            html = html.replace(/\^(\w+)/g, '<sup>$1</sup>');
+            
+            // Handle mathematical functions and operators
+            html = html.replace(/\\exp/g, 'exp');
+            html = html.replace(/\\sum/g, 'Σ');
+            html = html.replace(/\\times/g, '×');
+            html = html.replace(/\\cdot/g, '·');
+            html = html.replace(/\\sqrt\{([^}]+)\}/g, '√($1)');
+            html = html.replace(/\\left\(/g, '(');
+            html = html.replace(/\\right\)/g, ')');
+            html = html.replace(/\\left\[/g, '[');
+            html = html.replace(/\\right\]/g, ']');
+            
+            // Clean up remaining LaTeX artifacts
+            html = html.replace(/&/g, '');
+            html = html.replace(/\\\\/g, '<br>');
+            html = html.replace(/\\_/g, '_');
+            
+            element.innerHTML = html;
+            element.style.fontSize = '16px';
+            element.style.fontFamily = 'Times New Roman, serif';
+            element.style.lineHeight = '1.6';
+            element.style.padding = '10px';
+        }
+        
+        function createDiagram() {
+            const container = document.createElement('div');
+            container.className = 'diagram-container';
+            
+            const title = document.createElement('h3');
+            title.textContent = 'Scaled Dot-Product Attention Flow';
+            title.style.marginBottom = '25px';
+            title.style.color = '#4a5568';
+            container.appendChild(title);
+            
+            const diagram = document.createElement('div');
+            diagram.className = 'flow-diagram';
+            
+            // Input embeddings
+            const embeddings = document.createElement('div');
+            embeddings.className = 'flow-step input';
+            embeddings.textContent = 'Input Embeddings (E)';
+            diagram.appendChild(embeddings);
+            
+            diagram.appendChild(createArrow());
+            
+            // Parallel Q, K, V generation
+            const qkvContainer = document.createElement('div');
+            qkvContainer.className = 'parallel-inputs';
+            
+            const qStep = document.createElement('div');
+            qStep.className = 'flow-step operation';
+            qStep.innerHTML = 'Q = E × W<sub>Q</sub>';
+            
+            const kStep = document.createElement('div');
+            kStep.className = 'flow-step operation';
+            kStep.innerHTML = 'K = E × W<sub>K</sub>';
+            
+            const vStep = document.createElement('div');
+            vStep.className = 'flow-step operation';
+            vStep.innerHTML = 'V = E × W<sub>V</sub>';
+            
+            qkvContainer.appendChild(qStep);
+            qkvContainer.appendChild(kStep);
+            qkvContainer.appendChild(vStep);
+            diagram.appendChild(qkvContainer);
+            
+            // Parallel arrows
+            const arrowContainer = document.createElement('div');
+            arrowContainer.className = 'parallel-arrows';
+            arrowContainer.appendChild(createArrow());
+            arrowContainer.appendChild(createArrow());
+            arrowContainer.appendChild(createArrow());
+            diagram.appendChild(arrowContainer);
+            
+            // MatMul (Q·K^T)
+            const matmul1 = document.createElement('div');
+            matmul1.className = 'flow-step';
+            matmul1.innerHTML = 'MatMul: Q·K<sup>T</sup>';
+            diagram.appendChild(matmul1);
+            
+            diagram.appendChild(createArrow());
+            
+            // Scale
+            const scale = document.createElement('div');
+            scale.className = 'flow-step';
+            scale.innerHTML = 'Scale: ÷√d<sub>k</sub>';
+            diagram.appendChild(scale);
+            
+            diagram.appendChild(createArrow());
+            
+            // Mask (optional)
+            const mask = document.createElement('div');
+            mask.className = 'flow-step';
+            mask.innerHTML = 'Mask (opt.)';
+            mask.style.opacity = '0.7';
+            diagram.appendChild(mask);
+            
+            diagram.appendChild(createArrow());
+            
+            // SoftMax
+            const softmax = document.createElement('div');
+            softmax.className = 'flow-step';
+            softmax.textContent = 'SoftMax';
+            diagram.appendChild(softmax);
+            
+            diagram.appendChild(createArrow());
+            
+            // Final MatMul
+            const matmul2 = document.createElement('div');
+            matmul2.className = 'flow-step output';
+            matmul2.textContent = 'MatMul with V';
+            diagram.appendChild(matmul2);
+            
+            container.appendChild(diagram);
+            return container;
+        }
+        
+        function createArrow() {
+            const arrow = document.createElement('div');
+            arrow.className = 'flow-arrow';
+            return arrow;
+        }
+        
+        function updateFocusWords() {
+            const sentence = document.getElementById('sentence').value;
+            words = sentence.split(' ').filter(w => w.length > 0);
+            const select = document.getElementById('focus_word');
+            const currentValue = select.value;
+            select.innerHTML = '';
+            words.forEach((word, i) => {
+                const option = document.createElement('option');
+                option.value = i;
+                option.textContent = `${word} (position ${i + 1})`;
+                select.appendChild(option);
+            });
+            if (currentValue && parseInt(currentValue) < words.length) {
+                select.value = currentValue;
+            }
+        }
+        
+        function generateVisualization() {
+            updateFocusWords();
+            const d_model = parseInt(document.getElementById('d_model').value);
+            const focusWordSelect = document.getElementById('focus_word');
+            focusWordIndex = parseInt(focusWordSelect.value) || 0;
+            
+            if (words.length === 0) {
+                words = ['The', 'cat', 'sat', 'on', 'mat'];
+            }
+            
+            if (focusWordIndex >= words.length) {
+                focusWordIndex = 0;
+                focusWordSelect.value = '0';
+            }
+            
+            generateMatrices(d_model);
+            renderVisualization();
+        }
+        
+        function generateMatrices(d_model) {
+            const seqLen = words.length;
+            
+            matrices.embeddings = generateMatrix(seqLen, d_model, -0.5, 0.5);
+            matrices.WQ = generateMatrix(d_model, d_model, -0.3, 0.3);
+            matrices.WK = generateMatrix(d_model, d_model, -0.3, 0.3);
+            matrices.WV = generateMatrix(d_model, d_model, -0.3, 0.3);
+            
+            matrices.Q = matrixMultiply(matrices.embeddings, matrices.WQ);
+            matrices.K = matrixMultiply(matrices.embeddings, matrices.WK);
+            matrices.V = matrixMultiply(matrices.embeddings, matrices.WV);
+            
+            matrices.scores = calculateAttentionScores(matrices.Q[focusWordIndex], matrices.K);
+            matrices.attention_weights = softmax(matrices.scores);
+            matrices.output = calculateWeightedSum(matrices.attention_weights, matrices.V);
+        }
+        
+        function generateMatrix(rows, cols, min, max) {
+            const matrix = [];
+            for (let i = 0; i < rows; i++) {
+                matrix[i] = [];
+                for (let j = 0; j < cols; j++) {
+                    matrix[i][j] = Math.random() * (max - min) + min;
+                }
+            }
+            return matrix;
+        }
+        
+        function matrixMultiply(A, B) {
+            const result = [];
+            for (let i = 0; i < A.length; i++) {
+                result[i] = [];
+                for (let j = 0; j < B[0].length; j++) {
+                    let sum = 0;
+                    for (let k = 0; k < B.length; k++) {
+                        sum += A[i][k] * B[k][j];
+                    }
+                    result[i][j] = sum;
+                }
+            }
+            return result;
+        }
+        
+        function calculateAttentionScores(query, keys) {
+            return keys.map(key => dotProduct(query, key));
+        }
+        
+        function dotProduct(a, b) {
+            return a.reduce((sum, val, i) => sum + val * b[i], 0);
+        }
+        
+        function softmax(scores) {
+            const maxScore = Math.max(...scores);
+            const expScores = scores.map(score => Math.exp(score - maxScore));
+            const sumExp = expScores.reduce((a, b) => a + b, 0);
+            return expScores.map(exp => exp / sumExp);
+        }
+        
+        function calculateWeightedSum(weights, values) {
+            const result = new Array(values[0].length).fill(0);
+            for (let i = 0; i < weights.length; i++) {
+                for (let j = 0; j < values[i].length; j++) {
+                    result[j] += weights[i] * values[i][j];
+                }
+            }
+            return result;
+        }
+        
+        function renderVisualization() {
+            const viz = document.getElementById('visualization');
+            viz.innerHTML = '';
+            
+            viz.appendChild(createDiagram());
+            viz.appendChild(createStep(1, "Input Tokens and Embeddings", createTokensAndEmbeddings()));
+            viz.appendChild(createStep(2, "Generate Query (Q), Key (K), and Value (V) matrices", createQKVGeneration()));
+            viz.appendChild(createStep(3, "Calculate Attention Scores", createAttentionCalculation()));
+            viz.appendChild(createStep(4, "Apply Softmax to get Attention Weights", createSoftmaxStep()));
+            viz.appendChild(createStep(5, "Calculate Weighted Sum of Values", createWeightedSumStep()));
+        }
+        
+        function createStep(num, title, content) {
+            const step = document.createElement('div');
+            step.className = 'step-container';
+            step.id = `step-${num}`;
+            
+            const titleDiv = document.createElement('div');
+            titleDiv.className = 'step-title';
+            titleDiv.innerHTML = `<div class="step-number">${num}</div>${title}`;
+            
+            step.appendChild(titleDiv);
+            step.appendChild(content);
+            
+            return step;
+        }
+        
+        function createTokensAndEmbeddings() {
+            const container = document.createElement('div');
+            
+            const tokensDiv = document.createElement('div');
+            tokensDiv.innerHTML = '<h4>Input Tokens:</h4>';
+            const wordTokens = document.createElement('div');
+            wordTokens.className = 'word-tokens';
+            
+            words.forEach((word, i) => {
+                const token = document.createElement('div');
+                token.className = 'token';
+                if (i === focusWordIndex) token.classList.add('active');
+                token.textContent = word;
+                wordTokens.appendChild(token);
+            });
+            
+            tokensDiv.appendChild(wordTokens);
+            container.appendChild(tokensDiv);
+            
+            const embDiv = document.createElement('div');
+            embDiv.innerHTML = '<h4>Word Embeddings Matrix (E):</h4>';
+            embDiv.appendChild(createMatrixDisplay(matrices.embeddings, 'E', words.map((w, i) => `${w}${i}`)));
+            container.appendChild(embDiv);
+            
+            const explanation = document.createElement('div');
+            explanation.className = 'explanation';
+            explanation.innerHTML = `
+                <strong>What's happening:</strong> Each word is converted to a ${matrices.embeddings[0].length}-dimensional vector. 
+                The highlighted word "<strong>${words[focusWordIndex]}</strong>" is our query word - we want to see how much attention it pays to each word in the sequence.
+            `;
+            container.appendChild(explanation);
+            
+            return container;
+        }
+        
+        function createQKVGeneration() {
+            const container = document.createElement('div');
+            
+            const formula = document.createElement('div');
+            formula.className = 'formula';
+            renderLatex(formula, String.raw`
+                \begin{aligned}
+                Q &= E \times W_Q \\
+                K &= E \times W_K \\
+                V &= E \times W_V
+                \end{aligned}
+            `);
+            container.appendChild(formula);
+            
+            const matrixOp = document.createElement('div');
+            matrixOp.className = 'matrix-container';
+            
+            matrixOp.appendChild(createMatrixDisplay(matrices.embeddings, 'E', words.map((w, i) => `${w}${i}`)));
+            matrixOp.appendChild(createOperatorDisplay('×'));
+            matrixOp.appendChild(createMatrixDisplay(matrices.WQ, 'W_Q'));
+            matrixOp.appendChild(createOperatorDisplay('='));
+            matrixOp.appendChild(createMatrixDisplay(matrices.Q, 'Q', words.map((w, i) => `${w}${i}`)));
+            
+            container.appendChild(matrixOp);
+            
+            const kvContainer = document.createElement('div');
+            kvContainer.style.display = 'flex';
+            kvContainer.style.gap = '20px';
+            kvContainer.style.marginTop = '20px';
+            kvContainer.style.flexWrap = 'wrap';
+            
+            kvContainer.appendChild(createMatrixDisplay(matrices.K, 'K (Keys)', words.map((w, i) => `${w}${i}`)));
+            kvContainer.appendChild(createMatrixDisplay(matrices.V, 'V (Values)', words.map((w, i) => `${w}${i}`)));
+            
+            container.appendChild(kvContainer);
+            
+            const explanation = document.createElement('div');
+            explanation.className = 'explanation';
+            explanation.innerHTML = `
+                <strong>What's happening:</strong> The embedding matrix E is multiplied by learned weight matrices W<sub>Q</sub>, W<sub>K</sub>, and W<sub>V</sub> 
+                to create the Query, Key, and Value matrices. Each row represents the Q/K/V vector for one word.
+            `;
+            container.appendChild(explanation);
+            
+            return container;
+        }
+        
+        function createAttentionCalculation() {
+            const container = document.createElement('div');
+            
+            const formula = document.createElement('div');
+            formula.className = 'formula';
+            renderLatex(formula, String.raw`
+                \text{Attention\_scores} = Q_{${focusWordIndex}} \cdot K_i^T \text{ for each word } i
+            `);
+            container.appendChild(formula);
+            
+            const formula2 = document.createElement('div');
+            formula2.className = 'formula';
+            renderLatex(formula2, String.raw`
+                \text{Score}_{${focusWordIndex},i} = \sum_{j=1}^{d_k} Q_{${focusWordIndex},j} \times K_{i,j}
+            `);
+            container.appendChild(formula2);
+            
+            const calcDiv = document.createElement('div');
+            calcDiv.innerHTML = `<h4>Calculating attention scores for "${words[focusWordIndex]}":</h4>`;
+            
+            const scoresDiv = document.createElement('div');
+            scoresDiv.className = 'attention-scores';
+            
+            matrices.scores.forEach((score, i) => {
+                const scoreDiv = document.createElement('div');
+                scoreDiv.className = 'score-bar';
+                
+                const label = document.createElement('div');
+                label.className = 'score-label';
+                label.textContent = words[i];
+                
+                const barContainer = document.createElement('div');
+                barContainer.style.flex = '1';
+                barContainer.style.background = '#e2e8f0';
+                barContainer.style.borderRadius = '10px';
+                barContainer.style.height = '25px';
+                barContainer.style.position = 'relative';
+                
+                const bar = document.createElement('div');
+                bar.className = 'bar';
+                const normalizedScore = Math.max(0.1, (score - Math.min(...matrices.scores)) / 
+                    (Math.max(...matrices.scores) - Math.min(...matrices.scores)));
+                bar.style.width = `${normalizedScore * 100}%`;
+                bar.textContent = score.toFixed(2);
+                
+                barContainer.appendChild(bar);
+                scoreDiv.appendChild(label);
+                scoreDiv.appendChild(barContainer);
+                scoresDiv.appendChild(scoreDiv);
+            });
+            
+            calcDiv.appendChild(scoresDiv);
+            container.appendChild(calcDiv);
+            
+            const explanation = document.createElement('div');
+            explanation.className = 'explanation';
+            explanation.innerHTML = `
+                <strong>What's happening:</strong> We calculate how similar the query vector of "${words[focusWordIndex]}" is to the key vector of each word (including itself). 
+                Higher scores mean the query word should pay more attention to that key word.
+            `;
+            container.appendChild(explanation);
+            
+            return container;
+        }
+        
+        function createSoftmaxStep() {
+            const container = document.createElement('div');
+            
+            const formula = document.createElement('div');
+            formula.className = 'formula';
+            renderLatex(formula, String.raw`
+                \text{Attention\_weights}_i = \frac{\exp(\text{score}_i)}{\sum_{j=1}^{n} \exp(\text{score}_j)}
+            `);
+            container.appendChild(formula);
+            
+            const formula2 = document.createElement('div');
+            formula2.className = 'formula';
+            renderLatex(formula2, String.raw`
+                \text{Attention}(Q,K,V) = \text{softmax}\left(\frac{QK^T}{\sqrt{d_k}}\right)V
+            `);
+            container.appendChild(formula2);
+            
+            const weightsDiv = document.createElement('div');
+            weightsDiv.innerHTML = '<h4>Attention Weights (after softmax):</h4>';
+            
+            const scoresDiv = document.createElement('div');
+            scoresDiv.className = 'attention-scores';
+            
+            matrices.attention_weights.forEach((weight, i) => {
+                const scoreDiv = document.createElement('div');
+                scoreDiv.className = 'score-bar';
+                
+                const label = document.createElement('div');
+                label.className = 'score-label';
+                label.textContent = words[i];
+                
+                const barContainer = document.createElement('div');
+                barContainer.style.flex = '1';
+                barContainer.style.background = '#e2e8f0';
+                barContainer.style.borderRadius = '10px';
+                barContainer.style.height = '25px';
+                barContainer.style.position = 'relative';
+                
+                const bar = document.createElement('div');
+                bar.className = 'bar';
+                bar.style.width = `${weight * 100}%`;
+                bar.textContent = (weight * 100).toFixed(1) + '%';
+                
+                barContainer.appendChild(bar);
+                scoreDiv.appendChild(label);
+                scoreDiv.appendChild(barContainer);
+                scoresDiv.appendChild(scoreDiv);
+            });
+            
+            weightsDiv.appendChild(scoresDiv);
+            container.appendChild(weightsDiv);
+            
+            const explanation = document.createElement('div');
+            explanation.className = 'explanation';
+            explanation.innerHTML = `
+                <strong>What's happening:</strong> Softmax converts the raw attention scores into probabilities that sum to 100%. 
+                These weights determine how much each word contributes to the final representation of "${words[focusWordIndex]}".
+            `;
+            container.appendChild(explanation);
+            
+            return container;
+        }
+        
+        function createWeightedSumStep() {
+            const container = document.createElement('div');
+            
+            const formula = document.createElement('div');
+            formula.className = 'formula';
+            renderLatex(formula, String.raw`
+                \text{Output} = \sum_{i=1}^{n} \text{Attention\_weight}_i \times V_i
+            `);
+            container.appendChild(formula);
+            
+            const formula2 = document.createElement('div');
+            formula2.className = 'formula';
+            renderLatex(formula2, String.raw`
+                \text{Output}_{${focusWordIndex}} = \sum_{i=1}^{${words.length}} \alpha_{${focusWordIndex},i} \cdot V_i
+            `);
+            container.appendChild(formula2);
+            
+            const outputDiv = document.createElement('div');
+            outputDiv.innerHTML = `<h4>Final output for "${words[focusWordIndex]}":</h4>`;
+            
+            const outputVector = document.createElement('div');
+            outputVector.className = 'matrix-container';
+            outputVector.appendChild(createMatrixDisplay([matrices.output], `Output for "${words[focusWordIndex]}"`, ['result']));
+            
+            outputDiv.appendChild(outputVector);
+            container.appendChild(outputDiv);
+            
+            const contribDiv = document.createElement('div');
+            contribDiv.innerHTML = '<h4>Contribution from each word:</h4>';
+            
+            const contribList = document.createElement('div');
+            matrices.attention_weights.forEach((weight, i) => {
+                const contrib = document.createElement('div');
+                contrib.style.margin = '5px 0';
+                contrib.style.padding = '8px';
+                contrib.style.background = `rgba(102, 126, 234, ${weight})`;
+                contrib.style.borderRadius = '5px';
+                contrib.innerHTML = `<strong>${words[i]}</strong>: ${(weight * 100).toFixed(1)}% contribution`;
+                contribList.appendChild(contrib);
+            });
+            
+            contribDiv.appendChild(contribList);
+            container.appendChild(contribDiv);
+            
+            const explanation = document.createElement('div');
+            explanation.className = 'explanation';
+            explanation.innerHTML = `
+                <strong>What's happening:</strong> The final output for "${words[focusWordIndex]}" is a weighted combination of all value vectors, 
+                where the weights are the attention scores. This allows the model to incorporate information from relevant context words.
+            `;
+            container.appendChild(explanation);
+            
+            return container;
+        }
+        
+        function createMatrixDisplay(matrix, label, rowLabels = []) {
+            const container = document.createElement('div');
+            container.className = 'matrix';
+            
+            const labelDiv = document.createElement('div');
+            labelDiv.className = 'matrix-label';
+            labelDiv.textContent = label;
+            container.appendChild(labelDiv);
+            
+            const grid = document.createElement('div');
+            grid.className = 'matrix-grid';
+            grid.style.gridTemplateColumns = `repeat(${matrix[0].length}, 50px)`;
+            
+            matrix.forEach((row, i) => {
+                row.forEach((val, j) => {
+                    const cell = document.createElement('div');
+                    cell.className = 'matrix-cell';
+                    cell.textContent = val.toFixed(2);
+                    grid.appendChild(cell);
+                });
+            });
+            
+            container.appendChild(grid);
+            
+            if (rowLabels.length > 0) {
+                const labels = document.createElement('div');
+                labels.style.fontSize = '12px';
+                labels.style.marginTop = '5px';
+                labels.innerHTML = rowLabels.map((label, i) => 
+                    `Row ${i}: ${label}`
+                ).join('<br>');
+                container.appendChild(labels);
+            }
+            
+            return container;
+        }
+        
+        function createOperatorDisplay(operator) {
+            const div = document.createElement('div');
+            div.className = 'operator';
+            div.textContent = operator;
+            return div;
+        }
+        
+        function playAnimation() {
+            currentStep = 0;
+            const steps = document.querySelectorAll('.step-container');
+            
+            steps.forEach(step => step.classList.remove('active'));
+            
+            const totalSteps = steps.length;
+            let progress = 0;
+            
+            if (animationInterval) clearInterval(animationInterval);
+            
+            animationInterval = setInterval(() => {
+                if (currentStep > 0) {
+                    steps[currentStep - 1].classList.remove('active');
+                }
+                
+                if (currentStep < steps.length) {
+                    steps[currentStep].classList.add('active');
+                    steps[currentStep].scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+                
+                progress = ((currentStep + 1) / totalSteps) * 100;
+                document.getElementById('progress').style.width = progress + '%';
+                
+                currentStep++;
+                
+                if (currentStep > steps.length) {
+                    clearInterval(animationInterval);
+                    if (steps.length > 0) {
+                        steps[steps.length - 1].classList.add('active');
+                    }
+                }
+            }, 3000);
+        }
+        
+        // Initialize when page loads
+        document.addEventListener('DOMContentLoaded', function() {
+            document.getElementById('sentence').addEventListener('input', function() {
+                updateFocusWords();
+                generateVisualization();
+            });
+            document.getElementById('focus_word').addEventListener('change', generateVisualization);
+            document.getElementById('d_model').addEventListener('change', generateVisualization);
+            
+            updateFocusWords();
+            generateVisualization();
+        });
+    </script>
+</body>
+</html>
